@@ -1,0 +1,27 @@
+version: 2
+
+project_name: doki
+
+builds:
+  - env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  - formats: [tar.gz]
+
+nfpms:
+  - formats: [deb, rpm, archlinux]
+    maintainer: '{{ envOrDefault "GITHUB_REPOSITORY_OWNER" "doki" }} <{{ envOrDefault "GITHUB_REPOSITORY_OWNER" "doki" }}@users.noreply.github.com>'
+    description: Terminalowy program do zarządzania Dockerem
+    section: utils
+    overrides:
+      deb:
+        recommends: ["docker-ce-cli | docker.io"]
+      rpm:
+        recommends: [docker-ce-cli]
+
+checksum:
+  name_template: checksums.txt

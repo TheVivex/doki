@@ -10,7 +10,17 @@ import (
 	"doki/internal/tui"
 )
 
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 {
+		if os.Args[1] == "--version" || os.Args[1] == "-v" {
+			fmt.Println("doki", version)
+			return
+		}
+		fmt.Fprintf(os.Stderr, "doki: nieznany argument %q (dostępny: --version)\n", os.Args[1])
+		os.Exit(2)
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "doki:", err)
 		os.Exit(1)
