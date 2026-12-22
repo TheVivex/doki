@@ -108,6 +108,8 @@ func (d *detailsView) refresh() {
 	}
 }
 
+func (*detailsView) name() string { return "Opis kontenera" }
+
 func (d *detailsView) title() string {
 	title := " · opis: " + d.container.Name
 	if d.details != nil && d.err != nil {

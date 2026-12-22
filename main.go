@@ -34,6 +34,6 @@ func run() error {
 	}
 	defer cli.Close()
 
-	_, err = tea.NewProgram(tui.New(cli)).Run()
+	_, err = tea.NewProgram(tui.New(cli).WithVersion(version)).Run()
 	return err
 }

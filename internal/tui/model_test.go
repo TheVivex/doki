@@ -100,6 +100,8 @@ func (f fakeSource) Describe(context.Context, string) (docker.Details, error) {
 	return docker.Details{}, f.err
 }
 
+func (f fakeSource) Usage(context.Context, []string) map[string]docker.Usage { return nil }
+
 func (f fakeSource) Stats(context.Context, string) (docker.Stats, error) {
 	return docker.Stats{}, f.err
 }

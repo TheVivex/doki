@@ -199,6 +199,8 @@ func (l *logsView) wrap(line docker.LogLine) []string {
 	return rows
 }
 
+func (*logsView) name() string { return "Logi" }
+
 func (l *logsView) title() string {
 	title := " · logi: " + l.container.Name
 	switch {

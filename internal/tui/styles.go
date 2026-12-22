@@ -12,6 +12,13 @@ var (
 			Background(lipgloss.Color("62")).
 			Padding(0, 1)
 
+	// badgeStyle to plakietka z nazwą widoku.
+	badgeStyle = lipgloss.NewStyle().
+			Bold(true).
+			Padding(0, 1).
+			Foreground(lipgloss.Color("16")).
+			Background(lipgloss.Color("214"))
+
 	bodyStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("62")).

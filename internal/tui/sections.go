@@ -58,14 +58,16 @@ type (
 	}
 )
 
-func newContainerList(keys table.KeyMap, actions map[string]*action) list[docker.Container] {
+func newContainerList(keys table.KeyMap, actions map[string]*action, usage map[string]docker.Usage) list[docker.Container] {
 	return newList("kontenerów", keys,
 		[]column{
 			{title: "NAZWA", weight: 3},
 			{title: "OBRAZ", weight: 3},
 			{title: "STATUS", weight: 4},
+			{title: "CPU", fixed: 6},
+			{title: "PAMIĘĆ", fixed: 6},
 			{title: "PORTY", weight: 3},
-			{title: "ID", fixed: 12},
+			{title: "ID", fixed: 12, minWidth: 100}, // jest też w opisie
 		},
 		func(c docker.Container) string { return c.ID },
 		func(c docker.Container) table.Row {
@@ -73,7 +75,8 @@ func newContainerList(keys table.KeyMap, actions map[string]*action) list[docker
 			if a := actions[c.ID]; a != nil {
 				status = a.label // operacja w toku zastępuje status
 			}
-			return table.Row{c.Name, c.Image, status, c.Ports, shortID(c.ID)}
+			cpu, memory := usageCells(c, usage)
+			return table.Row{c.Name, c.Image, status, cpu, memory, c.Ports, shortID(c.ID)}
 		},
 	)
 }

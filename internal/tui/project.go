@@ -122,6 +122,8 @@ func (v *projectView) refresh() {
 	}
 }
 
+func (*projectView) name() string { return "Opis projektu" }
+
 func (v *projectView) title() string {
 	title := " · projekt: " + v.project.Name
 	if v.loaded && v.err != nil {

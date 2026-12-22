@@ -96,6 +96,8 @@ func (v *volumeView) refresh() {
 	}
 }
 
+func (*volumeView) name() string { return "Opis wolumenu" }
+
 func (v *volumeView) title() string {
 	title := " · wolumen: " + volumeName(v.volume)
 	if v.details != nil && v.err != nil {

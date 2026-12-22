@@ -4,12 +4,14 @@ package tui
 import (
 	"context"
 	"os/exec"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"doki/internal/docker"
 )
@@ -32,6 +34,7 @@ type Source interface {
 	DescribeNetwork(ctx context.Context, id string) (docker.NetworkDetails, error)
 	Describe(ctx context.Context, id string) (docker.Details, error)
 	Stats(ctx context.Context, id string) (docker.Stats, error)
+	Usage(ctx context.Context, ids []string) map[string]docker.Usage
 	// ShellCommand zwraca polecenie otwierające terminal w kontenerze.
 	ShellCommand(id, name string) *exec.Cmd
 	// DescribeProject i ProjectStats dotyczą kontenerów projektu Compose.
@@ -71,14 +74,17 @@ type Model struct {
 	projects      list[docker.Project]
 	volumes       list[docker.Volume]
 	networks      list[docker.NetworkInfo]
-	view          view               // nil, gdy widać listę
-	menu          *sectionMenu       // nil, gdy menu jest zamknięte
-	confirm       *confirmDialog     // nil, gdy nie ma otwartego pytania
-	form          *networkForm       // nil, gdy formularz jest zamknięty
-	refetch       map[section]bool   // listy, które po bieżącym zapytaniu trzeba pobrać ponownie
-	actions       map[string]*action // operacje w toku, według identyfikatora z listy
-	notices       []notice           // wiadomości do pokazania w okienku, po kolei
+	view          view                    // nil, gdy widać listę
+	menu          *sectionMenu            // nil, gdy menu jest zamknięte
+	confirm       *confirmDialog          // nil, gdy nie ma otwartego pytania
+	form          *networkForm            // nil, gdy formularz jest zamknięty
+	refetch       map[section]bool        // listy, które po bieżącym zapytaniu trzeba pobrać ponownie
+	actions       map[string]*action      // operacje w toku, według identyfikatora z listy
+	usage         map[string]docker.Usage // zużycie zasobów według ID kontenera
+	measuring     bool                    // pomiar zużycia jest w toku
+	notices       []notice                // wiadomości do pokazania w okienku, po kolei
 	lastClick     time.Time
+	version       string // pokazywana w nagłówku
 	width         int
 	height        int
 }
@@ -87,16 +93,18 @@ type Model struct {
 func New(source Source) Model {
 	keys := newKeyMap()
 	actions := map[string]*action{}
+	usage := map[string]docker.Usage{}
 	m := Model{
 		source:     source,
 		keys:       keys,
 		help:       help.New(),
-		containers: newContainerList(keys.Table, actions),
+		containers: newContainerList(keys.Table, actions, usage),
 		images:     newImageList(keys.Table, actions),
 		projects:   newProjectList(keys.Table, actions),
 		volumes:    newVolumeList(keys.Table, actions),
 		networks:   newNetworkList(keys.Table, actions),
 		actions:    actions,
+		usage:      usage,
 		refetch:    map[section]bool{},
 	}
 	m.help.ShortSeparator = "  " // węższy od domyślnego, żeby skróty mieściły się w 80 kolumnach
@@ -126,7 +134,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.allContainers = msg.containers
 		}
 		m.containers.set(m.visibleContainers(), msg.err)
-		return m, m.listArrived(sectionContainers)
+		return m, tea.Batch(m.listArrived(sectionContainers), m.fetchUsage())
+
+	case usageMsg:
+		m.handleUsage(msg)
 
 	case imagesMsg:
 		m.images.set(msg.images, msg.err)
@@ -352,7 +363,33 @@ func (m Model) screen() string {
 		Height(height + bodyStyle.GetVerticalFrameSize()).
 		Render(content)
 
-	return lipgloss.JoinVertical(lipgloss.Left, m.header(), body, m.footer())
+	return lipgloss.JoinVertical(lipgloss.Left, m.header(), m.withBadge(body), m.footer())
+}
+
+// withBadge wstawia nazwę widoku w prawy dolny róg ramki. W stopce nie ma na nią
+// miejsca, bo w wąskim oknie zajmują ją skróty.
+func (m Model) withBadge(body string) string {
+	name := sectionNames[m.section]
+	if m.view != nil {
+		name = m.view.name()
+	}
+	badge := badgeStyle.Render(strings.ToUpper(name))
+	start := m.width - 1 - lipgloss.Width(badge) // ostatnia kolumna to róg ramki
+	if start < 1 {
+		return body
+	}
+	i := strings.LastIndex(body, "\n") + 1
+	border := body[i:]
+	return body[:i] + ansi.Cut(border, 0, start) + badge + ansi.Cut(border, m.width-1, m.width)
+}
+
+// WithVersion ustawia wersję programu pokazywaną w nagłówku.
+func (m Model) WithVersion(version string) Model {
+	if version != "" && version[0] >= '0' && version[0] <= '9' {
+		version = "v" + version
+	}
+	m.version = version
+	return m
 }
 
 func (m Model) header() string {
@@ -361,6 +398,11 @@ func (m Model) header() string {
 		title += m.view.title()
 	} else {
 		title += m.sectionTitle()
+	}
+	// Wersja stoi po prawej, a gdy brakuje miejsca, ustępuje tytułowi.
+	room := m.width - headerStyle.GetHorizontalFrameSize() - lipgloss.Width(title) - lipgloss.Width(m.version)
+	if m.version != "" && room >= 2 {
+		title += strings.Repeat(" ", room) + m.version
 	}
 	return headerStyle.Width(m.width).MaxHeight(1).Render(title)
 }

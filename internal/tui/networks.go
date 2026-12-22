@@ -144,6 +144,8 @@ func (v *networkView) refresh() {
 	}
 }
 
+func (*networkView) name() string { return "Opis sieci" }
+
 func (v *networkView) title() string {
 	title := " · sieć: " + v.network.Name
 	if v.details != nil && v.err != nil {

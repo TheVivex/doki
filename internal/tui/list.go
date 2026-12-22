@@ -14,6 +14,8 @@ type column struct {
 	title  string
 	fixed  int
 	weight int
+	// minWidth to szerokość listy, poniżej której kolumna jest ukryta.
+	minWidth int
 }
 
 // list to tabela zasobów Dockera wraz ze stanem ich pobierania.
@@ -157,9 +159,13 @@ func (l *list[T]) content(width int) string {
 
 // tableColumns dzieli szerokość między kolumny.
 func tableColumns(columns []column, width int) []table.Column {
-	free := width - tableStyles().Cell.GetHorizontalFrameSize()*len(columns)
+	free := width
 	weights := 0
 	for _, c := range columns {
+		if width < c.minWidth {
+			continue
+		}
+		free -= tableStyles().Cell.GetHorizontalFrameSize()
 		free -= c.fixed
 		weights += c.weight
 	}
@@ -168,6 +174,10 @@ func tableColumns(columns []column, width int) []table.Column {
 	out := make([]table.Column, len(columns))
 	for i, c := range columns {
 		out[i] = table.Column{Title: c.title, Width: c.fixed}
+		if width < c.minWidth {
+			out[i].Width = 0 // takiej kolumny tabela nie rysuje
+			continue
+		}
 		if c.weight > 0 {
 			out[i].Width = free * c.weight / weights
 			free -= out[i].Width

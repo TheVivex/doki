@@ -14,6 +14,7 @@ type view interface {
 	handleKey(msg tea.KeyPressMsg) tea.Cmd
 	helpKeys() help.KeyMap
 	title() string
+	name() string // nazwa widoku na plakietce w rogu
 	content(width int) string
 	// close przerywa pobieranie danych dla widoku.
 	close()
