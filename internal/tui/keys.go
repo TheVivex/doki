@@ -40,8 +40,8 @@ func newKeyMap() keyMap {
 		Shell:   key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "terminal")),
 		Toggle:  key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "start/stop")),
 		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
-		Delete:  key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "usuń")),
-		Prune:   key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "usuń nieużywane obrazy")),
+		Delete:  key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "usuń")),
+		Prune:   key.NewBinding(key.WithKeys("ctrl+a"), key.WithHelp("ctrl+a", "usuń nieużywane obrazy")),
 		Edit:    key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edytuj")),
 		Refresh: key.NewBinding(key.WithKeys("ctrl+r"), key.WithHelp("ctrl+r", "odśwież")),
 		Help:    key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "pomoc")),
@@ -51,9 +51,9 @@ func newKeyMap() keyMap {
 
 // ShortHelp implementuje help.KeyMap.
 func (k keyMap) ShortHelp() []key.Binding {
-	// Bez strzałek i wyjścia (są w pełnej pomocy), żeby skróty mieściły się w 80 kolumnach.
+	// Bez strzałek, usuwania i wyjścia (są w pełnej pomocy), żeby skróty mieściły się w 80 kolumnach.
 	k.Shell.SetHelp("i", "sh") // k jest kopią, pełna pomoc zachowuje dłuższy opis
-	return []key.Binding{k.Menu, k.Details, k.Logs, k.Shell, k.Toggle, k.Restart, k.Delete, k.Help}
+	return []key.Binding{k.Menu, k.Details, k.Logs, k.Shell, k.Toggle, k.Restart, k.Help}
 }
 
 // FullHelp implementuje help.KeyMap.
@@ -220,14 +220,15 @@ func newComposeKeyMap(k keyMap) composeKeyMap {
 
 // ShortHelp implementuje help.KeyMap.
 func (k composeKeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Open, k.Summary, k.Edit, k.Toggle, k.Restart, k.Down, k.Help}
+	// Bez down (jest w pełnej pomocy), żeby skróty mieściły się w 80 kolumnach.
+	return []key.Binding{k.Open, k.Summary, k.Logs, k.Edit, k.Toggle, k.Restart, k.Help}
 }
 
 // FullHelp implementuje help.KeyMap.
 func (k composeKeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Table.LineUp, k.Table.LineDown, k.Table.PageUp, k.Table.PageDown, k.Table.GotoTop, k.Table.GotoBottom},
-		{k.Open, k.Summary, k.Edit, k.Toggle, k.Restart, k.Down},
+		{k.Open, k.Summary, k.Logs, k.Edit, k.Toggle, k.Restart, k.Down},
 		{k.Refresh, k.Menu, k.Help, k.Quit},
 	}
 }

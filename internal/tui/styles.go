@@ -32,6 +32,9 @@ var (
 	logTimeStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("75"))
 )
 
+// logNameColors rozróżniają kontenery w logach projektu.
+var logNameColors = []string{"214", "78", "75", "176", "221", "80", "209", "147"}
+
 func tableStyles() table.Styles {
 	s := table.DefaultStyles()
 	s.Header = s.Header.Foreground(lipgloss.Color("62"))

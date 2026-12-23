@@ -63,7 +63,7 @@ func imagesWith(source Source, images ...docker.Image) Model {
 }
 
 func TestRemoveContainer(t *testing.T) {
-	d := tea.KeyPressMsg{Code: 'd', Text: "d"}
+	d := keyCtrlD
 	m := update(listWith(fakeSource{}, docker.Container{ID: "x", Name: "web", Active: true}), d)
 	if m.confirm != nil || !strings.Contains(m.View().Content, "Kontener web działa") {
 		t.Error("działający kontener powinien dać komunikat")
@@ -140,7 +140,7 @@ func TestHelpFits(t *testing.T) {
 }
 
 func TestRemoveImage(t *testing.T) {
-	d := tea.KeyPressMsg{Code: 'd', Text: "d"}
+	d := keyCtrlD
 	free := docker.Image{ID: "a", Repository: "app", Tag: "1"}
 	used := docker.Image{ID: "b", Repository: "db", Tag: "1", Containers: 1}
 

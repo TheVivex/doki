@@ -29,7 +29,7 @@ func networksWith(source Source, networks ...docker.NetworkInfo) Model {
 }
 
 func TestNetworks(t *testing.T) {
-	d := tea.KeyPressMsg{Code: 'd', Text: "d"}
+	d := keyCtrlD
 	builtin := docker.NetworkInfo{ID: "0", Name: "bridge", Driver: "bridge", Builtin: true}
 	used := docker.NetworkInfo{ID: "1", Name: "sklep", Driver: "bridge", Subnets: []string{"172.20.0.0/16"}, UsedBy: []string{"web"}}
 	free := docker.NetworkInfo{ID: "2", Name: "wolna", Driver: "bridge"}

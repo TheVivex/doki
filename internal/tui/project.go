@@ -50,6 +50,8 @@ func (m *Model) handleComposeKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openProjectContainers()
 	case key.Matches(msg, keys.Summary):
 		return m.openProject()
+	case key.Matches(msg, keys.Logs):
+		return m.openProjectLogs()
 	case key.Matches(msg, keys.Edit):
 		return m.openComposeFile()
 	case key.Matches(msg, keys.Toggle):
@@ -73,6 +75,17 @@ func (m *Model) openProject() tea.Cmd {
 	v := &projectView{livePage: newLivePage(newDetailsKeyMap(m.keys)), source: m.source, project: p}
 	m.openView(v)
 	return tea.Batch(v.fetchContainers(0), v.fetchStats(0))
+}
+
+// openProjectLogs otwiera wspólne logi kontenerów zaznaczonego projektu.
+func (m *Model) openProjectLogs() tea.Cmd {
+	p, ok := m.projects.selected()
+	if !ok {
+		return nil
+	}
+	logs := newLogsView("projekt "+p.Name, openLogStream(m.source.FollowProjectLogs, p.Name), newLogsKeyMap(m.keys))
+	m.openView(logs)
+	return logs.stream.next()
 }
 
 func (v *projectView) fetchContainers(delay time.Duration) tea.Cmd {

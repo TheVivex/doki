@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"doki/internal/docker"
 )
@@ -135,5 +136,40 @@ func TestLogsToggleTime(t *testing.T) {
 	}
 	if strings.Contains(m.View().Content, stamp) {
 		t.Error("drugie t nie ukrywa czasu")
+	}
+}
+
+func TestProjectLogs(t *testing.T) {
+	m := update(openCompose(t), tea.KeyPressMsg{Code: 'l', Text: "l"})
+	if m.view == nil {
+		t.Fatal("l nie otwiera logów projektu")
+	}
+	v := logsOf(m)
+	defer v.close()
+
+	m = update(m, logsMsg{stream: v.stream, lines: []docker.LogLine{{Container: "db-1", Text: "gotowa"}}})
+	// Dłuższa nazwa poszerza kolumnę także dla wcześniejszych linii.
+	m = update(m, logsMsg{stream: v.stream, lines: []docker.LogLine{
+		{Container: "serwer-1", Text: strings.Repeat("x", 80)},
+		{Container: strings.Repeat("n", 40), Text: "koniec"},
+	}})
+	want := []string{
+		"db-1                 gotowa",
+		"serwer-1             " + strings.Repeat("x", 55),
+		strings.Repeat(" ", 21) + strings.Repeat("x", 25),
+		strings.Repeat("n", 19) + "… koniec",
+	}
+	if got := ansi.Strip(strings.Join(v.wrapped, "\n")); got != strings.Join(want, "\n") {
+		t.Errorf("otrzymano:\n%s", got)
+	}
+	screen := m.View().Content
+	if w, h := lipgloss.Size(screen); w != 80 || h != 24 {
+		t.Errorf("rozmiar %dx%d, oczekiwano 80x24", w, h)
+	}
+	if !strings.Contains(screen, "logi: projekt sklep") {
+		t.Error("tytuł nie wskazuje projektu")
+	}
+	if m = update(m, keyEsc); m.view != nil || m.section != sectionCompose {
+		t.Error("esc nie wraca do listy projektów")
 	}
 }

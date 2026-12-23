@@ -19,7 +19,7 @@ func volumesWith(source Source, volumes ...docker.Volume) Model {
 }
 
 func TestVolumes(t *testing.T) {
-	d := tea.KeyPressMsg{Code: 'd', Text: "d"}
+	d := keyCtrlD
 	anonymous := docker.Volume{Name: strings.Repeat("0123456789abcdef", 4)}
 	used := docker.Volume{Name: "dane", Project: "sklep", UsedBy: []string{"db", "web"}}
 

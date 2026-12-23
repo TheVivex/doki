@@ -30,7 +30,7 @@ func TestBadge(t *testing.T) {
 				t.Errorf("%s: rozmiar %dx%d, oczekiwano %dx24", want, w, h, width)
 			}
 			lines := strings.Split(ansi.Strip(screen), "\n")
-			if border := lines[len(lines)-2]; width > 20 && !strings.HasSuffix(border, "─ "+want+" ╯") {
+			if border := lines[len(lines)-2]; width > 20 && !strings.HasPrefix(border, "╰ "+want+" ─") {
 				t.Errorf("brak plakietki %s w %q", want, border)
 			}
 		}

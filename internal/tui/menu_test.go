@@ -86,11 +86,11 @@ func TestShortenHome(t *testing.T) {
 
 // Skróty kontenerów nie mogą działać na niewidocznej liście.
 func TestOtherListsIgnoreContainerKeys(t *testing.T) {
-	other := []tea.KeyPressMsg{{Code: 'l', Text: "l"}, {Code: 'i', Text: "i"}}
+	other := []tea.KeyPressMsg{{Code: 'i', Text: "i"}}
 	for name, m := range map[string]Model{"obrazy": openImages(t), "compose": openCompose(t), "sieci": networksWith(fakeSource{}, docker.NetworkInfo{Name: "n"}), "wolumeny": volumesWith(fakeSource{}, docker.Volume{Name: "v"})} {
 		keys := other
 		if name != "compose" {
-			keys = append(keys, keyS, keyR)
+			keys = append(keys, keyS, keyR, tea.KeyPressMsg{Code: 'l', Text: "l"})
 		}
 		if name == "obrazy" {
 			keys = append(keys, keyEnter)
@@ -118,6 +118,24 @@ func TestFormatSize(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 B", 13007054: "13 MB", 224879870: "225 MB", 999_900_000: "1 GB", 1_250_000_000: "1.25 GB"} {
 		if got := formatSize(n); got != want {
 			t.Errorf("%d: %q, oczekiwano %q", n, got, want)
+		}
+	}
+}
+
+// Samo d niczego nie usuwa, usuwanie jest pod ctrl+d.
+func TestPlainDDoesNotDelete(t *testing.T) {
+	d := tea.KeyPressMsg{Code: 'd', Text: "d"}
+	for name, m := range map[string]Model{
+		"kontenery": listWith(fakeSource{}, docker.Container{ID: "x", Name: "web"}),
+		"obrazy":    openImages(t),
+		"sieci":     networksWith(fakeSource{}, docker.NetworkInfo{Name: "n"}),
+		"wolumeny":  volumesWith(fakeSource{}, docker.Volume{Name: "v"}),
+	} {
+		if got := update(m, d); got.confirm != nil || len(got.notices) > 0 {
+			t.Errorf("%s: działa d", name)
+		}
+		if got := update(m, keyCtrlD); got.confirm == nil && len(got.notices) == 0 {
+			t.Errorf("%s: nie działa ctrl+d", name)
 		}
 	}
 }

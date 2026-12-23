@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"doki/internal/docker"
@@ -23,9 +24,11 @@ const (
 	logDelay = 50 * time.Millisecond
 
 	logTimeFormat = "2006-01-02 15:04:05.000"
+
+	maxLogName = 20 // najszersza kolumna z nazwą kontenera
 )
 
-// logStream to trwające pobieranie logów jednego kontenera.
+// logStream to trwające pobieranie logów kontenera albo całego projektu.
 type logStream struct {
 	lines  chan docker.LogLine
 	err    error // wolno czytać dopiero po zamknięciu lines
@@ -39,12 +42,15 @@ type logsMsg struct {
 	done   bool
 }
 
-func openLogStream(source Source, id string) *logStream {
+// followFunc to Source.FollowLogs albo Source.FollowProjectLogs.
+type followFunc func(ctx context.Context, id string, tail int, lines chan<- docker.LogLine) error
+
+func openLogStream(follow followFunc, id string) *logStream {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &logStream{lines: make(chan docker.LogLine, logBatch), cancel: cancel}
 	go func() {
 		defer cancel()
-		s.err = source.FollowLogs(ctx, id, logTail, s.lines)
+		s.err = follow(ctx, id, logTail, s.lines)
 		close(s.lines)
 	}()
 	return s
@@ -75,9 +81,9 @@ func (s *logStream) next() tea.Cmd {
 	}
 }
 
-// logsView to ekran logów kontenera.
+// logsView to ekran logów kontenera albo projektu Compose.
 type logsView struct {
-	container docker.Container
+	subject   string // czyje to logi
 	stream    *logStream
 	keys      logsKeyMap
 	viewport  viewport.Model
@@ -85,10 +91,12 @@ type logsView struct {
 	wrapped   []string         // linie zawinięte do szerokości ekranu
 	showTime  bool             // pokazuj czas Dockera
 	done      bool
+	names     map[string]lipgloss.Style // kolory nazw kontenerów, tylko w logach projektu
+	nameWidth int                       // szerokość najdłuższej z nich
 }
 
-func newLogsView(source Source, c docker.Container, keys logsKeyMap) *logsView {
-	return &logsView{container: c, stream: openLogStream(source, c.ID), keys: keys, viewport: newViewport(keys.Scroll)}
+func newLogsView(subject string, stream *logStream, keys logsKeyMap) *logsView {
+	return &logsView{subject: subject, stream: stream, keys: keys, viewport: newViewport(keys.Scroll), names: map[string]lipgloss.Style{}}
 }
 
 func (l *logsView) close()                { l.stream.cancel() }
@@ -115,6 +123,7 @@ func (l *logsView) handleLogs(msg logsMsg) tea.Cmd {
 // append dopisuje linie. Widok podąża za końcem logów, chyba że użytkownik
 // przewinął w górę; wtedy oglądany fragment zostaje na miejscu.
 func (l *logsView) append(lines []docker.LogLine) {
+	l.addNames(lines)
 	follow, offset := l.viewport.AtBottom(), l.viewport.YOffset()
 
 	l.lines = append(l.lines, lines...)
@@ -131,6 +140,22 @@ func (l *logsView) append(lines []docker.LogLine) {
 		offset -= dropped
 	}
 	l.show(follow, offset)
+}
+
+// addNames przydziela kolory nowym kontenerom i poszerza kolumnę z nazwami.
+func (l *logsView) addNames(lines []docker.LogLine) {
+	width := l.nameWidth
+	for _, line := range lines {
+		if _, ok := l.names[line.Container]; ok || line.Container == "" {
+			continue
+		}
+		color := logNameColors[len(l.names)%len(logNameColors)]
+		l.names[line.Container] = lipgloss.NewStyle().Foreground(lipgloss.Color(color))
+		width = max(width, min(maxLogName, ansi.StringWidth(line.Container)))
+	}
+	if width != l.nameWidth {
+		l.rewrap(func() { l.nameWidth = width })
+	}
 }
 
 func (l *logsView) setSize(width, height int) {
@@ -174,26 +199,30 @@ func (l *logsView) show(follow bool, offset int) {
 	}
 }
 
-// wrap dzieli linię na wiersze ekranu. Czas stoi w osobnej kolumnie, więc
-// dalsze wiersze tej samej linii są wcięte.
+// wrap dzieli linię na wiersze ekranu. Czas i nazwa kontenera stoją w osobnych
+// kolumnach, więc dalsze wiersze tej samej linii są wcięte.
 func (l *logsView) wrap(line docker.LogLine) []string {
-	width := l.viewport.Width()
+	prefix, indent := "", 0
 	if l.showTime {
-		width -= len(logTimeFormat) + 1
-	}
-	rows := strings.Split(ansi.Hardwrap(line.Text, max(1, width), true), "\n")
-	if l.showTime {
-		indent := strings.Repeat(" ", len(logTimeFormat)+1)
-		stamp := indent
-		if !line.Time.IsZero() {
-			stamp = logTimeStyle.Render(line.Time.Local().Format(logTimeFormat)) + " "
+		indent += len(logTimeFormat) + 1
+		if line.Time.IsZero() {
+			prefix += strings.Repeat(" ", indent)
+		} else {
+			prefix += logTimeStyle.Render(line.Time.Local().Format(logTimeFormat)) + " "
 		}
-		for i := range rows {
-			if i == 0 {
-				rows[i] = stamp + rows[i]
-			} else {
-				rows[i] = indent + rows[i]
-			}
+	}
+	if l.nameWidth > 0 {
+		name := ansi.Truncate(line.Container, l.nameWidth, "…")
+		name += strings.Repeat(" ", l.nameWidth-ansi.StringWidth(name))
+		prefix += l.names[line.Container].Render(name) + " "
+		indent += l.nameWidth + 1
+	}
+	rows := strings.Split(ansi.Hardwrap(line.Text, max(1, l.viewport.Width()-indent), true), "\n")
+	for i := range rows {
+		if i == 0 {
+			rows[i] = prefix + rows[i]
+		} else {
+			rows[i] = strings.Repeat(" ", indent) + rows[i]
 		}
 	}
 	return rows
@@ -202,7 +231,7 @@ func (l *logsView) wrap(line docker.LogLine) []string {
 func (*logsView) name() string { return "Logi" }
 
 func (l *logsView) title() string {
-	title := " · logi: " + l.container.Name
+	title := " · logi: " + l.subject
 	switch {
 	case l.done && l.stream.err != nil:
 		title += " · błąd: " + l.stream.err.Error()

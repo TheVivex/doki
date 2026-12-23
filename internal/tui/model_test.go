@@ -119,6 +119,12 @@ func (fakeSource) FollowLogs(ctx context.Context, _ string, _ int, _ chan<- dock
 	return ctx.Err()
 }
 
+func (f fakeSource) FollowProjectLogs(ctx context.Context, name string, _ int, _ chan<- docker.LogLine) error {
+	_ = f.call("compose logs", name)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 func update(m Model, msg tea.Msg) Model {
 	next, _ := m.Update(msg)
 	return next.(Model)

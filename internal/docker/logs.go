@@ -21,22 +21,36 @@ const maxLineBytes = 64 * 1024
 type LogLine struct {
 	Time time.Time // kiedy Docker odebrał linię od kontenera
 	Text string
+	// Container to nazwa kontenera, wypełniana tylko w logach całego projektu.
+	Container string
 }
 
 // FollowLogs wysyła do lines ostatnie tail linii logów kontenera, a potem nowe
 // na bieżąco. Blokuje do końca strumienia lub anulowania ctx.
 func (c *Client) FollowLogs(ctx context.Context, id string, tail int, lines chan<- LogLine) error {
+	return c.readLogs(ctx, id, logOptions(tail, true), lines)
+}
+
+// logOptions wybiera ostatnie tail linii; ujemne tail oznacza wszystkie.
+func logOptions(tail int, follow bool) client.ContainerLogsOptions {
+	options := client.ContainerLogsOptions{
+		ShowStdout: true,
+		ShowStderr: true,
+		Follow:     follow,
+		Timestamps: true,
+	}
+	if tail >= 0 {
+		options.Tail = strconv.Itoa(tail)
+	}
+	return options
+}
+
+func (c *Client) readLogs(ctx context.Context, id string, options client.ContainerLogsOptions, lines chan<- LogLine) error {
 	info, err := c.api.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return err
 	}
-	stream, err := c.api.ContainerLogs(ctx, id, client.ContainerLogsOptions{
-		ShowStdout: true,
-		ShowStderr: true,
-		Follow:     true,
-		Timestamps: true,
-		Tail:       strconv.Itoa(tail),
-	})
+	stream, err := c.api.ContainerLogs(ctx, id, options)
 	if err != nil {
 		return err
 	}

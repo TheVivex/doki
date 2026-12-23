@@ -56,6 +56,9 @@ type Source interface {
 	// FollowLogs wysyła linie logów do lines, aż strumień się skończy
 	// lub ctx zostanie anulowany.
 	FollowLogs(ctx context.Context, id string, tail int, lines chan<- docker.LogLine) error
+	// FollowProjectLogs robi to samo dla wszystkich kontenerów projektu Compose,
+	// a tail dotyczy każdego z osobna.
+	FollowProjectLogs(ctx context.Context, name string, tail int, lines chan<- docker.LogLine) error
 }
 
 // tickMsg uruchamia okresowe odświeżenie.
@@ -292,7 +295,7 @@ func (m *Model) openLogs() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	logs := newLogsView(m.source, c, newLogsKeyMap(m.keys))
+	logs := newLogsView(c.Name, openLogStream(m.source.FollowLogs, c.ID), newLogsKeyMap(m.keys))
 	m.openView(logs)
 	return logs.stream.next()
 }
@@ -366,7 +369,7 @@ func (m Model) screen() string {
 	return lipgloss.JoinVertical(lipgloss.Left, m.header(), m.withBadge(body), m.footer())
 }
 
-// withBadge wstawia nazwę widoku w prawy dolny róg ramki. W stopce nie ma na nią
+// withBadge wstawia nazwę widoku w lewy dolny róg ramki. W stopce nie ma na nią
 // miejsca, bo w wąskim oknie zajmują ją skróty.
 func (m Model) withBadge(body string) string {
 	name := sectionNames[m.section]
@@ -374,13 +377,13 @@ func (m Model) withBadge(body string) string {
 		name = m.view.name()
 	}
 	badge := badgeStyle.Render(strings.ToUpper(name))
-	start := m.width - 1 - lipgloss.Width(badge) // ostatnia kolumna to róg ramki
-	if start < 1 {
+	end := 1 + lipgloss.Width(badge) // pierwsza kolumna to róg ramki
+	if end > m.width-1 {
 		return body
 	}
 	i := strings.LastIndex(body, "\n") + 1
 	border := body[i:]
-	return body[:i] + ansi.Cut(border, 0, start) + badge + ansi.Cut(border, m.width-1, m.width)
+	return body[:i] + ansi.Cut(border, 0, 1) + badge + ansi.Cut(border, end, m.width)
 }
 
 // WithVersion ustawia wersję programu pokazywaną w nagłówku.

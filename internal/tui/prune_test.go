@@ -11,7 +11,10 @@ import (
 	"doki/internal/docker"
 )
 
-var keyCtrlD = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}
+var (
+	keyCtrlA = tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl}
+	keyCtrlD = tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}
+)
 
 func TestPruneImages(t *testing.T) {
 	images := []docker.Image{
@@ -22,8 +25,8 @@ func TestPruneImages(t *testing.T) {
 	}
 	var calls []string
 	m := imagesWith(fakeSource{calls: &calls}, images...)
-	if _, cmd := m.Update(keyCtrlD); cmd == nil {
-		t.Fatal("ctrl+d nie sprawdza obrazów")
+	if _, cmd := m.Update(keyCtrlA); cmd == nil {
+		t.Fatal("ctrl+a nie sprawdza obrazów")
 	}
 	m = update(m, pruneMsg{images: images})
 	v := m.View().Content
@@ -55,8 +58,8 @@ func TestPruneImages(t *testing.T) {
 func TestPruneNothingAndErrors(t *testing.T) {
 	list := listWith(fakeSource{}, docker.Container{ID: "x"})
 	for name, m := range map[string]Model{"kontenery": list, "compose": openCompose(t)} {
-		if _, cmd := m.Update(keyCtrlD); cmd != nil {
-			t.Errorf("%s: ctrl+d działa poza listą obrazów", name)
+		if _, cmd := m.Update(keyCtrlA); cmd != nil {
+			t.Errorf("%s: ctrl+a działa poza listą obrazów", name)
 		}
 	}
 
