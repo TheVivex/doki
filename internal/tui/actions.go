@@ -142,6 +142,28 @@ func (m *Model) askDownProject() {
 	}
 }
 
+// askResetProject pyta o down i up projektu. Bez plików compose nie dałoby się
+// go odtworzyć, więc ich brak zgłasza od razu.
+func (m *Model) askResetProject() {
+	p, ok := m.projects.selected()
+	if !ok || m.actions[projectKey(p)] != nil {
+		return
+	}
+	if _, err := composeFiles(p.ConfigFiles); err != nil {
+		m.showError(fmt.Sprintf("Projekt %s: %v", p.Name, err))
+		return
+	}
+	m.ask(operation{
+		section:  sectionCompose,
+		id:       projectKey(p),
+		question: fmt.Sprintf("Wykonać down i up projektu %s? Jego kontenery (%d) i sieci zostaną usunięte i utworzone od nowa, wolumeny zostaną.", p.Name, p.Containers),
+		label:    "resetowanie…",
+		failure:  "Nie udało się zresetować projektu " + p.Name,
+		timeout:  applyTimeout,
+		run:      func(ctx context.Context) error { return m.source.ResetProject(ctx, p) },
+	})
+}
+
 func (m *Model) askProject(p docker.Project, question, label, verb string, run func(context.Context, string) error) {
 	m.ask(operation{
 		section:  sectionCompose,

@@ -207,6 +207,7 @@ type composeKeyMap struct {
 	Open    key.Binding
 	Summary key.Binding
 	Down    key.Binding
+	Reset   key.Binding // zajmuje skrót odświeżania
 }
 
 func newComposeKeyMap(k keyMap) composeKeyMap {
@@ -215,12 +216,13 @@ func newComposeKeyMap(k keyMap) composeKeyMap {
 		Open:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "wejdź")),
 		Summary: key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "opis")),
 		Down:    key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "down")),
+		Reset:   key.NewBinding(key.WithKeys("ctrl+r"), key.WithHelp("ctrl+r", "down i up")),
 	}
 }
 
 // ShortHelp implementuje help.KeyMap.
 func (k composeKeyMap) ShortHelp() []key.Binding {
-	// Bez down (jest w pełnej pomocy), żeby skróty mieściły się w 80 kolumnach.
+	// Bez down i resetu (są w pełnej pomocy), żeby skróty mieściły się w 80 kolumnach.
 	return []key.Binding{k.Open, k.Summary, k.Logs, k.Edit, k.Toggle, k.Restart, k.Help}
 }
 
@@ -228,8 +230,8 @@ func (k composeKeyMap) ShortHelp() []key.Binding {
 func (k composeKeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Table.LineUp, k.Table.LineDown, k.Table.PageUp, k.Table.PageDown, k.Table.GotoTop, k.Table.GotoBottom},
-		{k.Open, k.Summary, k.Logs, k.Edit, k.Toggle, k.Restart, k.Down},
-		{k.Refresh, k.Menu, k.Help, k.Quit},
+		{k.Open, k.Summary, k.Logs, k.Edit, k.Toggle, k.Restart},
+		{k.Reset, k.Down, k.Menu, k.Help, k.Quit},
 	}
 }
 

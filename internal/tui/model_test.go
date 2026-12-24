@@ -60,6 +60,10 @@ func (f fakeSource) ApplyProject(_ context.Context, p docker.Project) error {
 	return f.call("compose up", p.Name)
 }
 
+func (f fakeSource) ResetProject(_ context.Context, p docker.Project) error {
+	return f.call("compose reset", p.Name)
+}
+
 func (f fakeSource) DownProject(_ context.Context, name string) error {
 	return f.call("compose down", name)
 }

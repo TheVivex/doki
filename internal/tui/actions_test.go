@@ -2,6 +2,8 @@ package tui
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +17,7 @@ import (
 var (
 	keyS     = tea.KeyPressMsg{Code: 's', Text: "s"}
 	keyR     = tea.KeyPressMsg{Code: 'r', Text: "r"}
+	keyCtrlR = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}
 	keyLeft  = tea.KeyPressMsg{Code: tea.KeyLeft}
 	keyRight = tea.KeyPressMsg{Code: tea.KeyRight}
 	keyEnter = tea.KeyPressMsg{Code: tea.KeyEnter}
@@ -81,7 +84,19 @@ func TestRemoveContainer(t *testing.T) {
 	}
 }
 
+func TestResetProjectWithoutFile(t *testing.T) {
+	m := update(openCompose(t), projectsMsg{projects: []docker.Project{{Name: "sklep", ConfigFiles: "/nie/ma.yml"}}})
+	m = update(m, keyCtrlR)
+	if m.confirm != nil || len(m.notices) != 1 || !strings.Contains(m.notices[0].text, "/nie/ma.yml") {
+		t.Error("brak pliku compose powinien dać komunikat zamiast pytania")
+	}
+}
+
 func TestProjectActions(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "compose.yml")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		key    tea.KeyPressMsg
 		active int
@@ -92,12 +107,14 @@ func TestProjectActions(t *testing.T) {
 		{keyS, 0, "compose start sklep"},
 		{keyR, 2, "compose restart sklep"},
 		{keyCtrlD, 2, "compose down sklep"},
+		{keyCtrlR, 2, "compose reset sklep"},
+		{keyCtrlR, 0, "compose reset sklep"},
 	}
 	for _, tt := range tests {
 		var calls []string
 		m := openCompose(t)
 		m.source = fakeSource{calls: &calls}
-		projects := []docker.Project{{Name: "sklep", Containers: 2, Active: tt.active}}
+		projects := []docker.Project{{Name: "sklep", Containers: 2, Active: tt.active, ConfigFiles: file}}
 		m = update(update(m, projectsMsg{projects: projects}), tt.key)
 		if m.confirm == nil || !strings.Contains(m.confirm.question, "sklep") {
 			t.Fatalf("%s: brak pytania", tt.want)

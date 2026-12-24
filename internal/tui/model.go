@@ -53,6 +53,7 @@ type Source interface {
 	RestartProject(ctx context.Context, name string) error
 	DownProject(ctx context.Context, name string) error
 	ApplyProject(ctx context.Context, p docker.Project) error
+	ResetProject(ctx context.Context, p docker.Project) error
 	// FollowLogs wysyła linie logów do lines, aż strumień się skończy
 	// lub ctx zostanie anulowany.
 	FollowLogs(ctx context.Context, id string, tail int, lines chan<- docker.LogLine) error
@@ -254,7 +255,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.view.handleKey(msg)
 		case key.Matches(msg, m.keys.Menu):
 			m.openMenu()
-		case key.Matches(msg, m.keys.Refresh):
+		// Na liście projektów ten sam skrót to reset; lista i tak odświeża się sama.
+		case m.section != sectionCompose && key.Matches(msg, m.keys.Refresh):
 			return m, m.refresh()
 		case m.section == sectionImages && key.Matches(msg, m.keys.Prune):
 			return m, m.findUnusedImages()

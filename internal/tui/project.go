@@ -58,6 +58,8 @@ func (m *Model) handleComposeKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.askToggleProject()
 	case key.Matches(msg, keys.Restart):
 		m.askRestartProject()
+	case key.Matches(msg, keys.Reset):
+		m.askResetProject()
 	case key.Matches(msg, keys.Down):
 		m.askDownProject()
 	default:

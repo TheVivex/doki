@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -109,7 +110,32 @@ func (c *Client) ApplyProject(ctx context.Context, p Project) error {
 	return runCompose(c.applyCommand(ctx, p))
 }
 
+// ResetProject usuwa kontenery i sieci projektu, po czym tworzy je od nowa
+// z pliku compose i uruchamia. Wolumeny zostają. Po down projekt znika z listy,
+// więc błędny plik trzeba odrzucić, zanim cokolwiek zostanie usunięte.
+func (c *Client) ResetProject(ctx context.Context, p Project) error {
+	if err := runCompose(c.fileCommand(ctx, p, "config", "--quiet")); err != nil {
+		return err
+	}
+	if err := c.DownProject(ctx, p.Name); err != nil {
+		return err
+	}
+	if err := runCompose(c.fileCommand(ctx, p, "up", "--detach")); err != nil {
+		return fmt.Errorf("down się udał, ale up nie (pliki: %s): %w", p.ConfigFiles, err)
+	}
+	return nil
+}
+
 func (c *Client) applyCommand(ctx context.Context, p Project) *exec.Cmd {
+	mode := "--detach"
+	if p.Active == 0 {
+		mode = "--no-start"
+	}
+	return c.fileCommand(ctx, p, "up", mode)
+}
+
+// fileCommand wskazuje projekt plikami compose, z których powstał.
+func (c *Client) fileCommand(ctx context.Context, p Project, args ...string) *exec.Cmd {
 	var flags []string
 	for _, f := range splitPaths(p.ConfigFiles) {
 		flags = append(flags, "--file", f)
@@ -120,11 +146,7 @@ func (c *Client) applyCommand(ctx context.Context, p Project) *exec.Cmd {
 	if p.WorkingDir != "" {
 		flags = append(flags, "--project-directory", p.WorkingDir)
 	}
-	mode := "--detach"
-	if p.Active == 0 {
-		mode = "--no-start"
-	}
-	return c.composeCommand(ctx, p.Name, append(flags, "up", mode)...)
+	return c.composeCommand(ctx, p.Name, append(flags, args...)...)
 }
 
 func splitPaths(paths string) []string {
