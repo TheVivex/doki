@@ -15,6 +15,7 @@ type keyMap struct {
 	Restart key.Binding
 	Delete  key.Binding
 	Prune   key.Binding // tylko na liście obrazów
+	Create  key.Binding // tylko na liście obrazów
 	Edit    key.Binding // tylko na liście projektów Compose
 	Refresh key.Binding
 	Back    key.Binding // tylko w widokach otwartych z listy
@@ -42,6 +43,7 @@ func newKeyMap() keyMap {
 		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
 		Delete:  key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "usuń")),
 		Prune:   key.NewBinding(key.WithKeys("ctrl+a"), key.WithHelp("ctrl+a", "usuń nieużywane obrazy")),
+		Create:  key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "nowy kontener")),
 		Edit:    key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edytuj")),
 		Refresh: key.NewBinding(key.WithKeys("ctrl+r"), key.WithHelp("ctrl+r", "odśwież")),
 		Help:    key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "pomoc")),
@@ -161,14 +163,16 @@ func newImagesKeyMap(k keyMap) imagesKeyMap { return imagesKeyMap{k} }
 
 // ShortHelp implementuje help.KeyMap.
 func (k imagesKeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Menu, k.Delete, k.Prune, k.Help, k.Quit}
+	// Bez wyjścia i z krótszym opisem, żeby skróty mieściły się w 80 kolumnach.
+	k.Prune.SetHelp("ctrl+a", "usuń nieużywane")
+	return []key.Binding{k.Menu, k.Create, k.Delete, k.Prune, k.Help}
 }
 
 // FullHelp implementuje help.KeyMap.
 func (k imagesKeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{k.Table.LineUp, k.Table.LineDown, k.Table.PageUp, k.Table.PageDown, k.Table.GotoTop, k.Table.GotoBottom},
-		{k.Delete, k.Prune, k.Refresh, k.Menu, k.Help, k.Quit},
+		{k.Create, k.Delete, k.Prune, k.Refresh, k.Menu, k.Help, k.Quit},
 	}
 }
 

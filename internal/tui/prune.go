@@ -36,7 +36,7 @@ func (m *Model) findUnusedImages() tea.Cmd {
 
 // askPrune pyta o usunięcie wszystkich obrazów, których nie używa żaden kontener.
 func (m *Model) askPrune(msg pruneMsg) {
-	if m.section != sectionImages || m.view != nil || m.menu != nil || m.confirm != nil {
+	if m.section != sectionImages || m.view != nil || m.menu != nil || m.confirm != nil || m.create != nil {
 		return // użytkownik zajął się już czymś innym
 	}
 	if msg.err != nil {

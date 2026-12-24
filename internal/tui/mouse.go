@@ -37,6 +37,8 @@ func (m *Model) popup() popup {
 		return m.menu
 	case m.form != nil:
 		return m.form
+	case m.create != nil:
+		return m.create
 	}
 	return nil
 }

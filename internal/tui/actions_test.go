@@ -143,7 +143,7 @@ func TestHelpFits(t *testing.T) {
 	defer logs.view.close()
 	defer details.view.close()
 	for name, m := range map[string]Model{
-		"kontenery": list, "obrazy": imagesWith(fakeSource{}), "compose": openCompose(t), "błąd": failed, "wolumeny": volumesWith(fakeSource{}), "sieci": networksWith(fakeSource{}), "formularz": openForm(t, fakeSource{}), "kontenery projektu": update(openCompose(t), keyEnter), "logi": logs, "opis": details,
+		"kontenery": list, "obrazy": imagesWith(fakeSource{}), "compose": openCompose(t), "błąd": failed, "wolumeny": volumesWith(fakeSource{}), "sieci": networksWith(fakeSource{}), "formularz kontenera": openCreate(t, fakeSource{}), "zmienne": update(openCreate(t, fakeSource{}), keyTab), "wybór sieci": update(update(openCreate(t, fakeSource{}), keyTab), keyTab), "formularz": openForm(t, fakeSource{}), "kontenery projektu": update(openCompose(t), keyEnter), "logi": logs, "opis": details,
 		"menu": update(list, keyTab), "pytanie": update(list, keyS),
 	} {
 		for _, all := range []bool{false, true} {

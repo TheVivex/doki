@@ -64,6 +64,10 @@ func (f fakeSource) ResetProject(_ context.Context, p docker.Project) error {
 	return f.call("compose reset", p.Name)
 }
 
+func (f fakeSource) CreateContainer(_ context.Context, n docker.NewContainer) (string, error) {
+	return "nowy", f.call("create", fmt.Sprintf("%s %s %v %s", n.Image, n.Name, n.Env, n.Network))
+}
+
 func (f fakeSource) DownProject(_ context.Context, name string) error {
 	return f.call("compose down", name)
 }

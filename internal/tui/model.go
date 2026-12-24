@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"time"
@@ -48,6 +49,8 @@ type Source interface {
 	RemoveVolume(ctx context.Context, name string) error
 	RemoveNetwork(ctx context.Context, id string) error
 	CreateNetwork(ctx context.Context, n docker.NewNetwork) (string, error)
+	// CreateContainer tworzy i od razu uruchamia kontener.
+	CreateContainer(ctx context.Context, n docker.NewContainer) (string, error)
 	StartProject(ctx context.Context, name string) error
 	StopProject(ctx context.Context, name string) error
 	RestartProject(ctx context.Context, name string) error
@@ -82,6 +85,7 @@ type Model struct {
 	menu          *sectionMenu            // nil, gdy menu jest zamknięte
 	confirm       *confirmDialog          // nil, gdy nie ma otwartego pytania
 	form          *networkForm            // nil, gdy formularz jest zamknięty
+	create        *containerForm          // nil, gdy formularz kontenera jest zamknięty
 	refetch       map[section]bool        // listy, które po bieżącym zapytaniu trzeba pobrać ponownie
 	actions       map[string]*action      // operacje w toku, według identyfikatora z listy
 	usage         map[string]docker.Usage // zużycie zasobów według ID kontenera
@@ -157,12 +161,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case networksMsg:
 		m.networks.set(msg.networks, msg.err)
+		if m.create != nil {
+			if msg.err == nil {
+				m.create.setNetworks(msg.networks)
+			} else {
+				m.create.err = fmt.Errorf("Nie udało się pobrać listy sieci: %w", msg.err)
+			}
+		}
 		return m, m.listArrived(sectionNetworks)
 
 	case networkCreatedMsg:
 		return m, m.handleNetworkCreated(msg)
 
+	case containerCreatedMsg:
+		return m, m.handleContainerCreated(msg)
+
 	case tea.PasteMsg:
+		if m.create != nil && len(m.notices) == 0 {
+			return m, m.create.updateInput(msg)
+		}
 		if m.form != nil && len(m.notices) == 0 {
 			return m, m.form.updateInput(msg)
 		}
@@ -241,6 +258,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.form != nil {
 			return m, m.handleFormKey(msg)
 		}
+		if m.create != nil {
+			return m, m.handleContainerFormKey(msg)
+		}
 		switch {
 		case key.Matches(msg, m.keys.Quit):
 			return m, tea.Quit
@@ -258,6 +278,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Na liście projektów ten sam skrót to reset; lista i tak odświeża się sama.
 		case m.section != sectionCompose && key.Matches(msg, m.keys.Refresh):
 			return m, m.refresh()
+		case m.section == sectionImages && key.Matches(msg, m.keys.Create):
+			return m, m.openContainerForm()
 		case m.section == sectionImages && key.Matches(msg, m.keys.Prune):
 			return m, m.findUnusedImages()
 		case m.section == sectionImages && key.Matches(msg, m.keys.Delete):
@@ -322,6 +344,9 @@ func (m *Model) layout() {
 	m.projects.setSize(width, height)
 	m.volumes.setSize(width, height)
 	m.networks.setSize(width, height)
+	if m.create != nil {
+		m.create.setSize(m.width, m.height)
+	}
 	if m.view != nil {
 		m.view.setSize(width, height)
 	}
@@ -424,6 +449,8 @@ func (m Model) footer() string {
 		keys = m.menu.keys
 	} else if m.form != nil {
 		keys = m.form.keys
+	} else if m.create != nil {
+		keys = m.create.helpKeys()
 	}
 	return footerStyle.Render(m.help.View(keys))
 }
